@@ -1,0 +1,22 @@
+
+{
+  "id": "./",
+  "name": "MY MONEY",
+  "short_name": "MY MONEY",
+  "description": "Ứng dụng quản lý tài chính cá nhân",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
