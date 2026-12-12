@@ -886,6 +886,7 @@ alert("Đã xóa giao dịch thành công!");
     savingTransaction = false;
 }
 }
+
 function renderTransactions(transactions) {
   const box = $("transactions");
   box.replaceChildren();
@@ -917,43 +918,34 @@ function renderTransactions(transactions) {
         )
       );
 
-const actions = document.createElement("div");
-actions.style.display = "flex";
-actions.style.gap = "8px";
-actions.style.marginTop = "12px";
+      const actions = document.createElement("div");
+      actions.style.display = "flex";
+      actions.style.gap = "8px";
+      actions.style.marginTop = "12px";
 
-const editBtn = document.createElement("button");
-editBtn.type = "button";
-editBtn.textContent = "✎ Sửa";
-editBtn.style.flex = "1";
-editBtn.style.background = "#1e3a5f";
-editBtn.style.color = "#38bdf8";
-editBtn.style.padding = "10px";
-editBtn.style.borderRadius = "10px";
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.textContent = "✎ Sửa";
+      editBtn.style.flex = "1";
+      editBtn.style.background = "#1e3a5f";
+      editBtn.style.color = "#38bdf8";
+      editBtn.style.padding = "10px";
+      editBtn.style.borderRadius = "10px";
+      editBtn.addEventListener("click", () => editTransaction(r));
 
-const deleteBtn = document.createElement("button");
-deleteBtn.type = "button";
-deleteBtn.textContent = "✕ Xóa";
-deleteBtn.style.flex = "1";
-deleteBtn.style.background = "#3b2030";
-deleteBtn.style.color = "#fb7185";
-deleteBtn.style.padding = "10px";
-deleteBtn.style.borderRadius = "10px";
+      const deleteBtn = document.createElement("button");
+      deleteBtn.type = "button";
+      deleteBtn.textContent = "✕ Xóa";
+      deleteBtn.style.flex = "1";
+      deleteBtn.style.background = "#3b2030";
+      deleteBtn.style.color = "#fb7185";
+      deleteBtn.style.padding = "10px";
+      deleteBtn.style.borderRadius = "10px";
+      deleteBtn.addEventListener("click", () => deleteTransaction(r));
 
-actions.append(editBtn, deleteBtn);
-item.append(actions);
-
+      actions.append(editBtn, deleteBtn);
       item.append(row);
-      const editButton = element("button", "✏️ Sửa");
-editButton.type = "button";
-editButton.addEventListener("click", () => editTransaction(r));
-item.append(editButton);
-    const deleteButton = element("button", "🗑️ Xóa");
-deleteButton.type = "button";
-deleteButton.style.color = "#f87171";
-deleteButton.addEventListener("click", () => deleteTransaction(r));
-item.append(deleteButton);  
-      
+      item.append(actions);
       box.append(item);
     });
 }
