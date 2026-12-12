@@ -173,6 +173,62 @@ footer {
 
 <div id="dashboard" hidden>
 
+<div class="card section" style="margin-bottom:16px">
+
+  <h2>Thêm giao dịch</h2>
+
+  <div class="grid">
+    <button type="button" onclick="openTransaction('Thu')">
+      + Thu nhập
+    </button>
+
+    <button type="button"
+      style="background:#fb7185"
+      onclick="openTransaction('Chi')">
+      + Chi tiêu
+    </button>
+  </div>
+
+  <div id="transactionForm" hidden>
+
+    <h2 id="formTitle">Giao dịch mới</h2>
+
+    <label class="label">Ngày giao dịch</label>
+    <input type="date" id="txDate">
+
+    <label class="label">Danh mục</label>
+    <input type="text" id="txCategory"
+      list="categoryOptions"
+      placeholder="Chọn danh mục">
+
+    <datalist id="categoryOptions"></datalist>
+
+    <label class="label">Số tiền (€)</label>
+    <input type="number" id="txAmount"
+      min="0.01" step="0.01"
+      inputmode="decimal"
+      placeholder="0.00">
+
+    <label class="label">Ghi chú</label>
+    <input type="text" id="txNote"
+      placeholder="Nội dung giao dịch">
+
+    <button id="saveTx" type="button"
+      onclick="saveTransaction()">
+      LƯU GIAO DỊCH
+    </button>
+
+    <button type="button"
+      style="background:#334155;color:white"
+      onclick="closeTransaction()">
+      Hủy bỏ
+    </button>
+
+    <div id="txStatus" class="small"></div>
+
+  </div>
+</div>
+
 <input type="month" id="month" onchange="loadDashboard()">
 
 <div class="grid">
@@ -272,7 +328,7 @@ function connectGoogle() {
 
   const client = google.accounts.oauth2.initTokenClient({
     client_id: CLIENT_ID,
-    scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
+    scope: "https://www.googleapis.com/auth/spreadsheets",
 
     callback: response => {
       if (response.error || !response.access_token) {
@@ -481,6 +537,355 @@ function renderBudgets(budgets, transactions) {
   });
 }
 
+let transactionType = "Chi";
+let savingTransaction = false;
+
+let editingTransactionId = null;
+  let editingTransactionCreatedAt = null;
+  
+  async function openTransaction(type) {
+    if (savingTransaction) return;
+
+  transactionType = type;
+  editingTransactionId = null;
+    editingTransactionCreatedAt = null;
+$("saveTx").textContent = "LƯU GIAO DỊCH";  
+
+  $("transactionForm").hidden = false;
+
+  $("formTitle").textContent =
+    type === "Thu"
+      ? "Thêm thu nhập"
+      : "Thêm chi tiêu";
+
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Bratislava"
+  }).format(new Date());
+
+  const month = $("month").value;
+
+  $("txDate").value =
+    today.slice(0, 7) === month
+      ? today
+      : month + "-01";
+
+  $("txAmount").value = "";
+  $("txCategory").value = "";
+  $("txNote").value = "";
+  $("txStatus").textContent = "";
+
+  const options = $("categoryOptions");
+  options.replaceChildren();
+
+  let categories = type === "Thu"
+    ? ["Tiền lương", "Tiền làm thêm", "Thu nhập khác"]
+    : [
+        "Tiền nhà",
+        "Điện, nước, Internet",
+        "Điện thoại",
+        "Ăn uống, siêu thị",
+        "Đi lại",
+        "Mua sắm",
+        "Giải trí",
+        "Gửi tiền về nhà",
+        "Chi phí phát sinh",
+        "Ăn ngoài, cà phê",
+        "Sức khỏe"
+      ];
+
+  categories.forEach(category => {
+    const option = document.createElement("option");
+    option.value = category;
+    options.appendChild(option);
+  });
+
+  $("transactionForm").scrollIntoView({
+    behavior: "smooth",
+    block: "nearest"
+  });
+}
+
+async function editTransaction(r) {
+    if (savingTransaction) return;
+
+    await openTransaction(r[2]);
+
+    editingTransactionId = String(r[0]);
+  editingTransactionCreatedAt = r[6] || "";
+
+    $("txDate").value = dateText(r[1]);
+    $("txCategory").value = r[3] || "";
+    $("txAmount").value = r[4];
+    $("txNote").value = r[5] || "";
+
+    $("formTitle").textContent = "Sửa giao dịch";
+    $("saveTx").textContent = "CẬP NHẬT GIAO DỊCH";
+}
+  function closeTransaction() {
+  if (savingTransaction) return;
+  $("transactionForm").hidden = true;
+}
+
+  async function findTransactionRow(id) {
+    const url =
+        "https://sheets.googleapis.com/v4/spreadsheets/" +
+        SPREADSHEET_ID +
+        "/values/GIAO_DICH!A2:A";
+
+    const response = await fetch(url, {
+        headers: {
+            Authorization: "Bearer " + accessToken
+        }
+    });
+
+    if (!response.ok) {
+        throw new Error("Không thể đọc dữ liệu giao dịch.");
+    }
+
+    const data = await response.json();
+    const rows = data.values || [];
+
+    const matches = [];
+
+    rows.forEach((row, index) => {
+        if (String(row[0]) === String(id)) {
+            matches.push(index + 2);
+        }
+    });
+
+    if (matches.length !== 1) {
+        throw new Error("Không tìm thấy giao dịch hoặc ID bị trùng.");
+    }
+
+    return matches[0];
+}
+async function saveTransaction() {
+
+  if (savingTransaction) return;
+
+  if (!accessToken) {
+    $("txStatus").textContent =
+      "Hãy kết nối lại Google Sheets.";
+    return;
+  }
+
+  const date = $("txDate").value;
+  const category = $("txCategory").value.trim();
+  const amount = Number($("txAmount").value);
+  const note = $("txNote").value.trim();
+
+  if (!date) {
+    $("txStatus").textContent =
+      "Vui lòng chọn ngày giao dịch.";
+    return;
+  }
+
+  if (!category) {
+    $("txStatus").textContent =
+      "Vui lòng nhập danh mục.";
+    return;
+  }
+
+  if (!Number.isFinite(amount) ||
+      amount < 0.01 ||
+      Math.abs(amount * 100 -
+      Math.round(amount * 100)) > 0.000001) {
+
+    $("txStatus").textContent =
+      "Số tiền phải hợp lệ và tối đa 2 số thập phân.";
+    return;
+  }
+
+  savingTransaction = true;
+
+  $("saveTx").disabled = true;
+  $("saveTx").textContent = "ĐANG LƯU...";
+  $("txStatus").textContent = "";
+
+  const id = editingTransactionId || crypto.randomUUID();
+
+  const row = [
+    id,
+    date,
+    transactionType,
+    category,
+    Math.round(amount * 100) / 100,
+    note,
+ editingTransactionId ? (editingTransactionCreatedAt ?? "") : new Date().toISOString()
+  ];
+const isEditing = Boolean(editingTransactionId);
+  let url =
+    "https://sheets.googleapis.com/v4/spreadsheets/" +
+    SPREADSHEET_ID +
+    "/values/GIAO_DICH!A:G:append" +
+    "?valueInputOption=RAW&insertDataOption=INSERT_ROWS";
+
+  try {
+
+    if (isEditing) {
+    const rowNumber = await findTransactionRow(id);
+
+    url =
+        "https://sheets.googleapis.com/v4/spreadsheets/" +
+        SPREADSHEET_ID +
+        "/values/GIAO_DICH!A" + rowNumber +
+        ":G" + rowNumber +
+        "?valueInputOption=RAW";
+}
+    const response = await fetch(url, {
+     method: isEditing ? "PUT" : "POST",
+
+      headers: {
+        Authorization: "Bearer " + accessToken,
+        "Content-Type": "application/json"
+      },
+
+      body: JSON.stringify({
+        values: [row]
+      })
+    });
+
+    if (response.status === 401) {
+      accessToken = "";
+      throw new Error(
+        "Phiên đăng nhập hết hạn. Hãy kết nối lại."
+      );
+    }
+
+    if (response.status === 403) {
+      throw new Error(
+        "Chưa có quyền ghi Google Sheets."
+      );
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        "Không xác nhận được giao dịch. Mã lỗi: " +
+        response.status
+      );
+    }
+
+    $("transactionForm").hidden = true;
+
+    $("month").value = date.slice(0, 7);
+
+    await loadDashboard();
+
+    alert(isEditing
+    ? "Đã cập nhật giao dịch thành công!"
+    : "Đã lưu giao dịch thành công!"
+);
+
+  } catch (error) {
+
+    $("txStatus").textContent =
+      error.message +
+      " Hãy kiểm tra lịch sử trước khi thử lưu lại.";
+
+  } finally {
+
+    savingTransaction = false;
+
+    $("saveTx").disabled = false;
+
+    $("saveTx").textContent = "LƯU GIAO DỊCH";
+  }
+}
+
+  async function deleteTransaction(r) {
+    if (savingTransaction) return;
+
+    if (!accessToken) {
+        alert("Hãy kết nối lại Google Sheets.");
+        return;
+    }
+
+    const confirmed = confirm(
+        "Bạn có chắc chắn muốn xóa giao dịch này?\n\n" +
+        "Danh mục: " + r[3] + "\n" +
+        "Số tiền: " + money(r[4]) + "\n" +
+        "Ngày: " + dateText(r[1]) + "\n\n" +
+        "Giao dịch đã xóa không thể khôi phục từ ứng dụng."
+    );
+
+    if (!confirmed) return;
+    savingTransaction = true;
+
+try {
+    const metadataUrl =
+        "https://sheets.googleapis.com/v4/spreadsheets/" +
+        SPREADSHEET_ID +
+        "?fields=sheets(properties(sheetId,title)";
+
+    const metadataResponse = await fetch(metadataUrl + ")", {
+        headers: {
+            Authorization: "Bearer " + accessToken
+        }
+    });
+
+    if (!metadataResponse.ok) {
+        throw new Error("Không thể đọc thông tin Google Sheets.");
+    }
+
+    const metadata = await metadataResponse.json();
+
+    const sheet = metadata.sheets.find(
+        s => s.properties.title === "GIAO_DICH"
+    );
+
+    if (!sheet) {
+        throw new Error("Không tìm thấy bảng GIAO_DICH.");
+    }
+const sheetId = sheet.properties.sheetId;
+const rowNumber = await findTransactionRow(String(r[0]));
+const deleteUrl =
+    "https://sheets.googleapis.com/v4/spreadsheets/" +
+    SPREADSHEET_ID +
+    ":batchUpdate";
+
+const deleteResponse = await fetch(deleteUrl, {
+    method: "POST",
+
+    headers: {
+        Authorization: "Bearer " + accessToken,
+        "Content-Type": "application/json"
+    },
+
+    body: JSON.stringify({
+        requests: [
+            {
+                deleteDimension: {
+                    range: {
+                        sheetId: sheetId,
+                        dimension: "ROWS",
+                        startIndex: rowNumber - 1,
+                        endIndex: rowNumber
+                    }
+                }
+            }
+        ]
+    })
+});
+
+if (!deleteResponse.ok) {
+    throw new Error("Không thể xác nhận việc xóa giao dịch.");
+}
+  $("transactionForm").hidden = true;
+editingTransactionId = null;
+editingTransactionCreatedAt = null;
+
+await loadDashboard();
+
+alert("Đã xóa giao dịch thành công!");
+    
+  
+
+} catch (error) {
+    alert(error.message);
+} finally {
+    savingTransaction = false;
+}
+}
 function renderTransactions(transactions) {
   const box = $("transactions");
   box.replaceChildren();
@@ -512,7 +917,43 @@ function renderTransactions(transactions) {
         )
       );
 
+const actions = document.createElement("div");
+actions.style.display = "flex";
+actions.style.gap = "8px";
+actions.style.marginTop = "12px";
+
+const editBtn = document.createElement("button");
+editBtn.type = "button";
+editBtn.textContent = "✎ Sửa";
+editBtn.style.flex = "1";
+editBtn.style.background = "#1e3a5f";
+editBtn.style.color = "#38bdf8";
+editBtn.style.padding = "10px";
+editBtn.style.borderRadius = "10px";
+
+const deleteBtn = document.createElement("button");
+deleteBtn.type = "button";
+deleteBtn.textContent = "✕ Xóa";
+deleteBtn.style.flex = "1";
+deleteBtn.style.background = "#3b2030";
+deleteBtn.style.color = "#fb7185";
+deleteBtn.style.padding = "10px";
+deleteBtn.style.borderRadius = "10px";
+
+actions.append(editBtn, deleteBtn);
+item.append(actions);
+
       item.append(row);
+      const editButton = element("button", "✏️ Sửa");
+editButton.type = "button";
+editButton.addEventListener("click", () => editTransaction(r));
+item.append(editButton);
+    const deleteButton = element("button", "🗑️ Xóa");
+deleteButton.type = "button";
+deleteButton.style.color = "#f87171";
+deleteButton.addEventListener("click", () => deleteTransaction(r));
+item.append(deleteButton);  
+      
       box.append(item);
     });
 }
