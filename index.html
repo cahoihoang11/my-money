@@ -6,137 +6,520 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.json">
 <link rel="apple-touch-icon" href="./icon.png">
-<title>MY MONEY</title>
+<title>MY MONEY V3</title>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 
 <style>
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 body {
   margin: 0;
-  min-height: 100dvh;
   background: #0b1220;
-  color: white;
-  font-family: -apple-system, Arial, sans-serif;
-  display: grid;
-  place-items: center;
-  padding: 24px;
+  color: #f1f5f9;
+  font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  padding: 20px;
+  padding-top: max(20px, env(safe-area-inset-top));
 }
-main {
-  width: 100%;
-  max-width: 420px;
-  text-align: center;
+.container {
+  max-width: 800px;
+  margin: auto;
 }
-img {
-  width: 100px;
-  border-radius: 24px;
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
 }
-h1 span { color: #2dd4bf; }
-p { color: #94a3b8; }
-button {
-  width: 100%;
-  padding: 16px;
-  margin-top: 12px;
-  border: 0;
+header img {
+  width: 52px;
   border-radius: 14px;
+}
+h1 {
+  font-size: 24px;
+  margin: 0;
+}
+h1 span {
+  color: #2dd4bf;
+}
+.subtitle {
+  color: #94a3b8;
+  font-size: 12px;
+  margin-top: 5px;
+}
+button, input {
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 14px;
+  font-size: 16px;
+  margin-bottom: 12px;
+}
+button {
   background: #2dd4bf;
   color: #0b1220;
-  font-size: 16px;
   font-weight: bold;
+  cursor: pointer;
+}
+input {
+  background: #172337;
+  color: white;
+  color-scheme: dark;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.card {
+  background: #131f32;
+  border: 1px solid #263449;
+  border-radius: 18px;
+  padding: 18px;
+  min-width: 0;
+}
+.label {
+  color: #94a3b8;
+  font-size: 13px;
+}
+.value {
+  font-size: clamp(20px, 5vw, 28px);
+  font-weight: bold;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+.green {
+  color: #2dd4bf;
+}
+.red {
+  color: #fb7185;
+}
+.blue {
+  color: #60a5fa;
+}
+.section {
+  margin-top: 20px;
+}
+h2 {
+  font-size: 17px;
+  margin: 0 0 16px;
+}
+.bar {
+  height: 8px;
+  background: #263449;
+  border-radius: 10px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+.fill {
+  height: 100%;
+  background: #2dd4bf;
+  border-radius: 10px;
+}
+.budget-row {
+  margin-bottom: 20px;
+}
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.small {
+  font-size: 12px;
+  color: #94a3b8;
+}
+.transaction {
+  padding: 14px 0;
+  border-bottom: 1px solid #263449;
 }
 #status {
-  margin-top: 24px;
-  padding: 20px;
-  border-radius: 16px;
-  background: #162235;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  color: #94a3b8;
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+footer {
+  text-align: center;
+  color: #64748b;
+  font-size: 11px;
+  margin: 30px 0;
+}
+[hidden] {
+  display: none !important;
 }
 </style>
 </head>
 
 <body>
-<main>
+<div class="container">
+
+<header>
   <img src="./icon.png" alt="MY MONEY">
-  <h1>MY <span>MONEY</span></h1>
-  <p>Quản lý tài chính cá nhân</p>
+  <div>
+    <h1>MY <span>MONEY</span></h1>
+    <div class="subtitle">Quản lý tài chính cá nhân</div>
+  </div>
+</header>
 
-  <button onclick="connectGoogle()">
-    Kết nối Google Sheets
-  </button>
+<button id="connect" onclick="connectGoogle()">
+  Kết nối Google Sheets
+</button>
 
-  <div id="status">Chưa kết nối</div>
-  <p>PERSONAL FINANCE APP · V3.0</p>
-</main>
+<div id="status">Chưa kết nối</div>
+
+<div id="dashboard" hidden>
+
+<input type="month" id="month" onchange="loadDashboard()">
+
+<div class="grid">
+
+  <div class="card">
+    <div class="label">Thu nhập thực tế</div>
+    <div class="value green" id="income">0 €</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Chi tiêu thực tế</div>
+    <div class="value red" id="expense">0 €</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Số dư thực tế</div>
+    <div class="value blue" id="balance">0 €</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Mục tiêu tiết kiệm</div>
+    <div class="value green" id="goal">0 €</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Thu nhập dự kiến</div>
+    <div class="value" id="plannedIncome">0 €</div>
+  </div>
+
+  <div class="card">
+    <div class="label">Ngân sách dự kiến</div>
+    <div class="value" id="totalBudget">0 €</div>
+  </div>
+
+</div>
+
+<div class="card section">
+  <h2>Kế hoạch tài chính</h2>
+  <div class="label">Số dư dự kiến cuối tháng</div>
+  <div class="value green" id="plannedBalance">0 €</div>
+  <div class="bar">
+    <div class="fill" id="savingProgress"></div>
+  </div>
+  <div class="small" id="savingText"></div>
+</div>
+
+<div class="card section">
+  <h2>Ngân sách theo danh mục</h2>
+  <div id="budgets"></div>
+</div>
+
+<div class="card section">
+  <h2>Giao dịch gần đây</h2>
+  <div id="transactions"></div>
+</div>
+
+</div>
+
+<footer>MY MONEY · PERSONAL FINANCE · V3.0</footer>
+</div>
 
 <script>
-
-const CLIENT_ID = "847304138794-6tonvapjtn3h6c4pjkurum3n06nnv2cg.apps.googleusercontent.com";
-
+const CLIENT_ID =
+"847304138794-6tonvapjtn3h6c4pjkurum3n06nnv2cg.apps.googleusercontent.com";
 
 const SPREADSHEET_ID =
 "1VyULdS8yw7-tS_x5miVmCxm81cREX8o7KoaFcFipngk";
 
-const statusBox = document.getElementById("status");
+let accessToken = "";
+let requestVersion = 0;
+
+const $ = id => document.getElementById(id);
+
+const money = n =>
+  new Intl.NumberFormat("vi-VN", {
+    style: "currency",
+    currency: "EUR"
+  }).format(Number(n) || 0);
+
+const number = n => Number(n) || 0;
+
+const dateParts = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Bratislava",
+  year: "numeric",
+  month: "2-digit"
+}).formatToParts(new Date());
+
+$("month").value =
+  dateParts.find(p => p.type === "year").value + "-" +
+  dateParts.find(p => p.type === "month").value;
 
 function connectGoogle() {
   if (!window.google?.accounts?.oauth2) {
-    statusBox.textContent = "Google đang tải. Hãy thử lại.";
+    $("status").textContent = "Google đang tải. Hãy thử lại.";
     return;
   }
 
   const client = google.accounts.oauth2.initTokenClient({
     client_id: CLIENT_ID,
     scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
-    callback: async (response) => {
-      if (response.error) {
-        statusBox.textContent = "Đăng nhập chưa thành công.";
+
+    callback: response => {
+      if (response.error || !response.access_token) {
+        $("status").textContent = "Đăng nhập chưa thành công.";
         return;
       }
 
-      statusBox.textContent = "Đang kết nối...";
-
-      try {
-        const url =
-          "https://sheets.googleapis.com/v4/spreadsheets/" +
-          SPREADSHEET_ID +
-          "?fields=properties(title),sheets(properties(title))";
-
-        const result = await fetch(url, {
-          headers: {
-            Authorization: "Bearer " + response.access_token
-          }
-        });
-
-        if (!result.ok) {
-          throw new Error("HTTP " + result.status);
-        }
-
-        const data = await result.json();
-
-        statusBox.textContent =
-          "KẾT NỐI THÀNH CÔNG\n\n" +
-          data.properties.title + "\n\n" +
-          data.sheets.map(s => s.properties.title).join("\n");
-
-      } catch (error) {
-        statusBox.textContent = "Lỗi: " + error.message;
-      }
+      accessToken = response.access_token;
+      loadDashboard();
     },
+
     error_callback: () => {
-      statusBox.textContent = "Không mở được cửa sổ đăng nhập.";
+      $("status").textContent = "Cửa sổ đăng nhập bị đóng hoặc bị chặn.";
     }
   });
 
   client.requestAccessToken();
 }
 
+async function readData() {
+  const ranges = [
+    "GIAO_DICH!A2:G",
+    "NGAN_SACH!A2:C",
+    "THU_NHAP!A2:C",
+    "TIET_KIEM!A2:B"
+  ];
+
+  const params = new URLSearchParams();
+
+  ranges.forEach(r => params.append("ranges", r));
+
+  params.set("valueRenderOption", "UNFORMATTED_VALUE");
+  params.set("dateTimeRenderOption", "SERIAL_NUMBER");
+
+  const url =
+    "https://sheets.googleapis.com/v4/spreadsheets/" +
+    SPREADSHEET_ID + "/values:batchGet?" + params;
+
+  const response = await fetch(url, {
+    headers: {
+      Authorization: "Bearer " + accessToken
+    }
+  });
+
+  if (response.status === 401) {
+    accessToken = "";
+    throw new Error("Phiên đăng nhập hết hạn. Hãy kết nối lại.");
+  }
+
+  if (!response.ok) {
+    throw new Error("Không đọc được Google Sheets. Mã lỗi: " + response.status);
+  }
+
+  const data = await response.json();
+
+  return data.valueRanges.map(r => r.values || []);
+}
+
+function dateText(value) {
+  if (typeof value === "number") {
+    return new Date(
+      Date.UTC(1899, 11, 30) + Math.floor(value) * 86400000
+    ).toISOString().slice(0, 10);
+  }
+
+  return String(value || "");
+}
+
+function monthOf(value) {
+  return dateText(value).slice(0, 7);
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+async function loadDashboard() {
+  if (!accessToken) return;
+
+  const version = ++requestVersion;
+  $("status").textContent = "Đang đồng bộ dữ liệu...";
+
+  try {
+    const [allTransactions, allBudgets, allIncome, allGoals] =
+      await readData();
+
+    if (version !== requestVersion) return;
+
+    const month = $("month").value;
+
+    const transactions = allTransactions.filter(
+      r => r[0] && monthOf(r[1]) === month
+    );
+
+    const budgets = allBudgets.filter(
+      r => monthOf(r[0]) === month
+    );
+
+    const income = transactions
+      .filter(r => r[2] === "Thu")
+      .reduce((s, r) => s + number(r[4]), 0);
+
+    const expense = transactions
+      .filter(r => r[2] === "Chi")
+      .reduce((s, r) => s + number(r[4]), 0);
+
+    const plannedIncome = allIncome
+      .filter(r => monthOf(r[0]) === month)
+      .reduce((s, r) => s + number(r[2]), 0);
+
+    const totalBudget = budgets
+      .reduce((s, r) => s + number(r[2]), 0);
+
+    const goal = allGoals
+      .filter(r => monthOf(r[0]) === month)
+      .reduce((s, r) => s + number(r[1]), 0);
+
+    const plannedBalance = plannedIncome - totalBudget;
+
+    $("income").textContent = money(income);
+    $("expense").textContent = money(expense);
+    $("balance").textContent = money(income - expense);
+    $("goal").textContent = money(goal);
+    $("plannedIncome").textContent = money(plannedIncome);
+    $("totalBudget").textContent = money(totalBudget);
+    $("plannedBalance").textContent = money(plannedBalance);
+
+    const progress = goal > 0
+      ? Math.max(0, Math.min(100, plannedBalance / goal * 100))
+      : 0;
+
+    $("savingProgress").style.width = progress + "%";
+
+    $("savingText").textContent = goal > 0
+      ? "Còn thiếu so với mục tiêu: " +
+        money(Math.max(0, goal - plannedBalance))
+      : "Chưa đặt mục tiêu tiết kiệm.";
+
+    renderBudgets(budgets, transactions);
+    renderTransactions(transactions);
+
+    $("dashboard").hidden = false;
+    $("status").textContent = "● Đã đồng bộ Google Sheets";
+    $("connect").textContent = "Kết nối lại Google Sheets";
+
+  } catch (error) {
+    if (version !== requestVersion) return;
+    $("dashboard").hidden = true;
+    $("status").textContent = error.message;
+  }
+}
+
+function renderBudgets(budgets, transactions) {
+  const box = $("budgets");
+  box.replaceChildren();
+
+  if (!budgets.length) {
+    box.append(element("p", "Chưa có ngân sách tháng này.", "small"));
+    return;
+  }
+
+  budgets.forEach(r => {
+    const category = String(r[1]);
+    const budget = number(r[2]);
+
+    const spent = transactions
+      .filter(t => t[2] === "Chi" && t[3] === category)
+      .reduce((s, t) => s + number(t[4]), 0);
+
+    const item = element("div", "", "budget-row");
+    const row = element("div", "", "row");
+
+    row.append(
+      element("span", category),
+      element("span", money(spent) + " / " + money(budget), "small")
+    );
+
+    const bar = element("div", "", "bar");
+    const fill = element("div", "", "fill");
+
+    fill.style.width = (
+      budget > 0
+        ? Math.min(100, Math.max(0, spent / budget * 100))
+        : spent > 0 ? 100 : 0
+    ) + "%";
+
+    if (spent > budget) fill.style.background = "#fb7185";
+
+    bar.append(fill);
+
+    item.append(
+      row,
+      bar,
+      element("div",
+        spent > budget
+          ? "Vượt ngân sách: " + money(spent - budget)
+          : "Còn lại: " + money(budget - spent),
+        "small"
+      )
+    );
+
+    box.append(item);
+  });
+}
+
+function renderTransactions(transactions) {
+  const box = $("transactions");
+  box.replaceChildren();
+
+  if (!transactions.length) {
+    box.append(element("p", "Chưa có giao dịch trong tháng.", "small"));
+    return;
+  }
+
+  [...transactions]
+    .sort((a, b) => dateText(b[1]).localeCompare(dateText(a[1])))
+    .slice(0, 10)
+    .forEach(r => {
+      const item = element("div", "", "transaction");
+      const row = element("div", "", "row");
+      const left = element("div", "");
+
+      left.append(
+        element("strong", String(r[3] || "")),
+        element("div", dateText(r[1]) + " · " + String(r[5] || ""), "small")
+      );
+
+      row.append(
+        left,
+        element(
+          "strong",
+          (r[2] === "Thu" ? "+" : "-") + money(r[4]),
+          r[2] === "Thu" ? "green" : "red"
+        )
+      );
+
+      item.append(row);
+      box.append(item);
+    });
+}
+
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.register("./sw.js")
-    .catch(console.error);
+  navigator.serviceWorker.register("./sw.js").catch(console.error);
 }
 </script>
-
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>
