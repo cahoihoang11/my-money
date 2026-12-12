@@ -2,108 +2,141 @@
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b1220">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="MY MONEY">
-  <link rel="manifest" href="./manifest.json">
-  <link rel="apple-touch-icon" href="./icon.png">
-  <title>MY MONEY</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.png">
+<title>MY MONEY</title>
 
-  <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100dvh;
-      background: #0b1220;
-      color: #ffffff;
-      font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }
-
-    .container {
-      text-align: center;
-      width: 100%;
-      max-width: 400px;
-    }
-
-    .logo {
-      width: 110px;
-      height: 110px;
-      margin: 0 auto 25px;
-      border: 3px solid #2dd4bf;
-      border-radius: 30px;
-      color: #2dd4bf;
-      font-size: 70px;
-      font-weight: bold;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 0 35px #2dd4bf30;
-    }
-
-    h1 {
-      font-size: 32px;
-      letter-spacing: 3px;
-    }
-
-    h1 span {
-      color: #2dd4bf;
-    }
-
-    p {
-      color: #94a3b8;
-      line-height: 1.6;
-    }
-
-    .status {
-      background: #142334;
-      border: 1px solid #234353;
-      padding: 20px;
-      border-radius: 18px;
-      margin-top: 30px;
-      color: #2dd4bf;
-    }
-
-    .version {
-      margin-top: 35px;
-      font-size: 12px;
-      color: #64748b;
-    }
-  </style>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100dvh;
+  background: #0b1220;
+  color: white;
+  font-family: -apple-system, Arial, sans-serif;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+main {
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+}
+img {
+  width: 100px;
+  border-radius: 24px;
+}
+h1 span { color: #2dd4bf; }
+p { color: #94a3b8; }
+button {
+  width: 100%;
+  padding: 16px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: #2dd4bf;
+  color: #0b1220;
+  font-size: 16px;
+  font-weight: bold;
+}
+#status {
+  margin-top: 24px;
+  padding: 20px;
+  border-radius: 16px;
+  background: #162235;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+</style>
 </head>
 
 <body>
-  <main class="container">
-    <div class="logo">€</div>
+<main>
+  <img src="./icon.png" alt="MY MONEY">
+  <h1>MY <span>MONEY</span></h1>
+  <p>Quản lý tài chính cá nhân</p>
 
-    <h1>MY <span>MONEY</span></h1>
+  <button onclick="connectGoogle()">
+    Kết nối Google Sheets
+  </button>
 
-    <p>Quản lý tài chính cá nhân</p>
+  <div id="status">Chưa kết nối</div>
+  <p>PERSONAL FINANCE APP · V3.0</p>
+</main>
 
-    <div class="status">
-      MY MONEY V3.0<br><br>
-      Giao diện PWA thử nghiệm
-    </div>
+<script>
 
-    <div class="version">
-      PERSONAL FINANCE APP · V3.0
-    </div>
-  </main>
+const CLIENT_ID = "847304138794-6tonvapjtn3h6c4pjkurum3n06nnv2cg.apps.googleusercontent.com";
 
-  <script>
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js")
-        .catch(console.error);
+
+const SPREADSHEET_ID =
+"1VyULdS8yw7-tS_x5miVmCxm81cREX8o7KoaFcFipngk";
+
+const statusBox = document.getElementById("status");
+
+function connectGoogle() {
+  if (!window.google?.accounts?.oauth2) {
+    statusBox.textContent = "Google đang tải. Hãy thử lại.";
+    return;
+  }
+
+  const client = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID,
+    scope: "https://www.googleapis.com/auth/spreadsheets.readonly",
+    callback: async (response) => {
+      if (response.error) {
+        statusBox.textContent = "Đăng nhập chưa thành công.";
+        return;
+      }
+
+      statusBox.textContent = "Đang kết nối...";
+
+      try {
+        const url =
+          "https://sheets.googleapis.com/v4/spreadsheets/" +
+          SPREADSHEET_ID +
+          "?fields=properties(title),sheets(properties(title))";
+
+        const result = await fetch(url, {
+          headers: {
+            Authorization: "Bearer " + response.access_token
+          }
+        });
+
+        if (!result.ok) {
+          throw new Error("HTTP " + result.status);
+        }
+
+        const data = await result.json();
+
+        statusBox.textContent =
+          "KẾT NỐI THÀNH CÔNG\n\n" +
+          data.properties.title + "\n\n" +
+          data.sheets.map(s => s.properties.title).join("\n");
+
+      } catch (error) {
+        statusBox.textContent = "Lỗi: " + error.message;
+      }
+    },
+    error_callback: () => {
+      statusBox.textContent = "Không mở được cửa sổ đăng nhập.";
     }
-  </script>
+  });
+
+  client.requestAccessToken();
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js")
+    .catch(console.error);
+}
+</script>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>
