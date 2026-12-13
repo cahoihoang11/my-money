@@ -298,6 +298,21 @@ const SPREADSHEET_ID =
 "1VyULdS8yw7-tS_x5miVmCxm81cREX8o7KoaFcFipngk";
 
 let accessToken = "";
+let accessTokenExpiry = 0;
+
+try {
+  const savedToken = sessionStorage.getItem("myMoneyToken");
+  const savedExpiry = Number(
+    sessionStorage.getItem("myMoneyTokenExpiry") || 0
+  );
+
+  if (savedToken && Date.now() < savedExpiry) {
+    accessToken = savedToken;
+    accessTokenExpiry = savedExpiry;
+  }
+} catch (error) {
+  console.warn("Không thể khôi phục phiên kết nối.");
+}
 let requestVersion = 0;
 
 const $ = id => document.getElementById(id);
@@ -336,7 +351,20 @@ function connectGoogle() {
         return;
       }
 
-      accessToken = response.access_token;
+     accessToken = response.access_token;
+
+accessTokenExpiry = Date.now() +
+  Math.max(0, Number(response.expires_in || 0) - 60) * 1000;
+
+try {
+  sessionStorage.setItem("myMoneyToken", accessToken);
+  sessionStorage.setItem(
+    "myMoneyTokenExpiry",
+    String(accessTokenExpiry)
+  );
+} catch (error) {
+  console.warn("Không thể lưu phiên kết nối.");
+}
       loadDashboard();
     },
 
@@ -345,7 +373,7 @@ function connectGoogle() {
     }
   });
 
-  client.requestAccessToken();
+ client.requestAccessToken({ prompt: "" });
 }
 
 async function readData() {
@@ -409,7 +437,22 @@ function element(tag, text, className) {
 }
 
 async function loadDashboard() {
-  if (!accessToken) return;
+if (!accessToken || Date.now() >= accessTokenExpiry) {
+  accessToken = "";
+  accessTokenExpiry = 0;
+
+  try {
+    sessionStorage.removeItem("myMoneyToken");
+    sessionStorage.removeItem("myMoneyTokenExpiry");
+  } catch (error) {
+    console.warn("Không thể xóa phiên cũ.");
+  }
+
+  $("status").textContent =
+    "Phiên kết nối đã hết hạn. Hãy kết nối lại Google Sheets.";
+
+  return;
+}
 
   const version = ++requestVersion;
   $("status").textContent = "Đang đồng bộ dữ liệu...";
@@ -746,7 +789,15 @@ const isEditing = Boolean(editingTransactionId);
     });
 
     if (response.status === 401) {
-      accessToken = "";
+     accessToken = "";
+accessTokenExpiry = 0;
+
+try {
+  sessionStorage.removeItem("myMoneyToken");
+  sessionStorage.removeItem("myMoneyTokenExpiry");
+} catch (error) {
+  console.warn("Không thể xóa phiên cũ.");
+}
       throw new Error(
         "Phiên đăng nhập hết hạn. Hãy kết nối lại."
       );
@@ -949,7 +1000,13 @@ function renderTransactions(transactions) {
       box.append(item);
     });
 }
-
+if (accessToken && Date.now() < accessTokenExpiry) {
+  loadDashboard();
+} else {
+  accessToken = "";
+  accessTokenExpiry = 0;
+  $("status").textContent = "Hãy kết nối Google Sheets.";
+}
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(console.error);
 }
