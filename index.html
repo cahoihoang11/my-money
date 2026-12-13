@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -287,7 +286,7 @@ footer {
 
 </div>
 
-<footer>MY MONEY · PERSONAL FINANCE · V3.0</footer>
+<footer>MY MONEY · PERSONAL FINANCE · V3.1</footer>
 </div>
 
 <script>
@@ -316,6 +315,36 @@ try {
 let requestVersion = 0;
 
 const $ = id => document.getElementById(id);
+
+function clearSession() {
+  accessToken = "";
+  accessTokenExpiry = 0;
+  try {
+    sessionStorage.removeItem("myMoneyToken");
+    sessionStorage.removeItem("myMoneyTokenExpiry");
+  } catch (error) {}
+  $("connect").textContent = "Kết nối lại Google Sheets";
+  $("connect").disabled = false;
+  $("connect").style.background = "";
+  $("connect").style.color = "";
+  $("status").textContent = "Phiên kết nối đã hết hạn. Hãy kết nối lại Google Sheets.";
+}
+function hasSession() {
+  if (accessToken && (!accessTokenExpiry || Date.now() < accessTokenExpiry)) return true;
+  clearSession();
+  return false;
+}
+async function sheetsFetch(url, options) {
+  if (!hasSession()) throw new Error("Phiên kết nối đã hết hạn. Hãy kết nối lại.");
+  const token = accessToken;
+  const response = await fetch(url, { ...options, cache: "no-store" });
+  if (response.status === 401) {
+    if (token === accessToken) clearSession();
+    throw new Error("Google từ chối phiên kết nối (401). Hãy kết nối lại.");
+  }
+  return response;
+}
+
 
 const money = n =>
   new Intl.NumberFormat("vi-VN", {
@@ -353,8 +382,10 @@ function connectGoogle() {
 
      accessToken = response.access_token;
 
-accessTokenExpiry = Date.now() +
-  Math.max(0, Number(response.expires_in || 0) - 60) * 1000;
+const seconds = Number(response.expires_in);
+accessTokenExpiry = Number.isFinite(seconds) && seconds > 0
+  ? Date.now() + Math.max(1, seconds - Math.min(60, seconds / 2)) * 1000
+  : 0;
 
 try {
   sessionStorage.setItem("myMoneyToken", accessToken);
@@ -395,16 +426,12 @@ async function readData() {
     "https://sheets.googleapis.com/v4/spreadsheets/" +
     SPREADSHEET_ID + "/values:batchGet?" + params;
 
-  const response = await fetch(url, {
+  const response = await sheetsFetch(url, {
     headers: {
       Authorization: "Bearer " + accessToken
     }
   });
 
-  if (response.status === 401) {
-    accessToken = "";
-    throw new Error("Phiên đăng nhập hết hạn. Hãy kết nối lại.");
-  }
 
   if (!response.ok) {
     throw new Error("Không đọc được Google Sheets. Mã lỗi: " + response.status);
@@ -437,22 +464,7 @@ function element(tag, text, className) {
 }
 
 async function loadDashboard() {
-if (!accessToken || Date.now() >= accessTokenExpiry) {
-  accessToken = "";
-  accessTokenExpiry = 0;
-
-  try {
-    sessionStorage.removeItem("myMoneyToken");
-    sessionStorage.removeItem("myMoneyTokenExpiry");
-  } catch (error) {
-    console.warn("Không thể xóa phiên cũ.");
-  }
-
-  $("status").textContent =
-    "Phiên kết nối đã hết hạn. Hãy kết nối lại Google Sheets.";
-
-  return;
-}
+  if (!hasSession()) return;
 
   const version = ++requestVersion;
   $("status").textContent = "Đang đồng bộ dữ liệu...";
@@ -518,12 +530,19 @@ if (!accessToken || Date.now() >= accessTokenExpiry) {
 
     $("dashboard").hidden = false;
     $("status").textContent = "● Đã đồng bộ Google Sheets";
-    $("connect").textContent = "Kết nối lại Google Sheets";
+    $("connect").textContent = "✓ Đã kết nối Google Sheets";
+    $("connect").style.background = "#064e3b";
+    $("connect").style.color = "#6ee7b7";
+    $("connect").disabled = true;
 
   } catch (error) {
     if (version !== requestVersion) return;
     $("dashboard").hidden = true;
     $("status").textContent = error.message;
+    $("connect").disabled = false;
+    $("connect").textContent = "Kết nối lại Google Sheets";
+    $("connect").style.background = "";
+    $("connect").style.color = "";
   }
 }
 
@@ -675,7 +694,7 @@ async function editTransaction(r) {
         SPREADSHEET_ID +
         "/values/GIAO_DICH!A2:A";
 
-    const response = await fetch(url, {
+    const response = await sheetsFetch(url, {
         headers: {
             Authorization: "Bearer " + accessToken
         }
@@ -706,7 +725,7 @@ async function saveTransaction() {
 
   if (savingTransaction) return;
 
-  if (!accessToken) {
+  if (!hasSession()) {
     $("txStatus").textContent =
       "Hãy kết nối lại Google Sheets.";
     return;
@@ -775,7 +794,7 @@ const isEditing = Boolean(editingTransactionId);
         ":G" + rowNumber +
         "?valueInputOption=RAW";
 }
-    const response = await fetch(url, {
+    const response = await sheetsFetch(url, {
      method: isEditing ? "PUT" : "POST",
 
       headers: {
@@ -787,21 +806,6 @@ const isEditing = Boolean(editingTransactionId);
         values: [row]
       })
     });
-
-    if (response.status === 401) {
-     accessToken = "";
-accessTokenExpiry = 0;
-
-try {
-  sessionStorage.removeItem("myMoneyToken");
-  sessionStorage.removeItem("myMoneyTokenExpiry");
-} catch (error) {
-  console.warn("Không thể xóa phiên cũ.");
-}
-      throw new Error(
-        "Phiên đăng nhập hết hạn. Hãy kết nối lại."
-      );
-    }
 
     if (response.status === 403) {
       throw new Error(
@@ -846,7 +850,7 @@ try {
   async function deleteTransaction(r) {
     if (savingTransaction) return;
 
-    if (!accessToken) {
+    if (!hasSession()) {
         alert("Hãy kết nối lại Google Sheets.");
         return;
     }
@@ -868,7 +872,7 @@ try {
         SPREADSHEET_ID +
         "?fields=sheets(properties(sheetId,title)";
 
-    const metadataResponse = await fetch(metadataUrl + ")", {
+    const metadataResponse = await sheetsFetch(metadataUrl + ")", {
         headers: {
             Authorization: "Bearer " + accessToken
         }
@@ -894,7 +898,7 @@ const deleteUrl =
     SPREADSHEET_ID +
     ":batchUpdate";
 
-const deleteResponse = await fetch(deleteUrl, {
+const deleteResponse = await sheetsFetch(deleteUrl, {
     method: "POST",
 
     headers: {
@@ -1007,6 +1011,12 @@ if (accessToken && Date.now() < accessTokenExpiry) {
   accessTokenExpiry = 0;
   $("status").textContent = "Hãy kết nối Google Sheets.";
 }
+setInterval(() => {
+  if (accessToken && accessTokenExpiry && Date.now() >= accessTokenExpiry) clearSession();
+}, 15000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && accessToken && accessTokenExpiry && Date.now() >= accessTokenExpiry) clearSession();
+});
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(console.error);
 }
